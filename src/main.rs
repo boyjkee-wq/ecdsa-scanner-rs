@@ -279,7 +279,7 @@ fn run(cli: Cli) -> Result<bool> {
         Command::Analyze {
             input,
             attack,
-            degree: _polynonce_degree,
+            degree,
             bias_type,
             known_bits,
             reduction,
@@ -287,23 +287,23 @@ fn run(cli: Cli) -> Result<bool> {
             window_rounds,
             max_samples,
         } => {
+            let attack_options = AttackOptions {
+                polynonce_degree: degree,
+                bias_type,
+                known_bits,
+                reduction,
+                window_block_size,
+                window_rounds,
+                max_samples,
+            };
             let signatures = load_signatures(&input)?;
             eprintln!(
                 "[scan] loaded {} signatures from input {}",
                 signatures.len(),
                 input
             );
-            let (vulns, attack_impl) = build_attack_and_detect(
-                &attack,
-                _polynonce_degree,
-                &bias_type,
-                known_bits,
-                &reduction,
-                window_block_size,
-                window_rounds,
-                max_samples,
-                &signatures,
-            )?;
+            let (vulns, attack_impl) =
+                build_attack_and_detect(&attack, &attack_options, &signatures)?;
             eprintln!("[scan] running attack: {}", attack_impl.name());
 
             let output = format_output(&vulns, attack_impl.as_ref(), &signatures, cli.json)?;
@@ -323,6 +323,15 @@ fn run(cli: Cli) -> Result<bool> {
             window_rounds,
             max_samples,
         } => {
+            let attack_options = AttackOptions {
+                polynonce_degree: degree,
+                bias_type,
+                known_bits,
+                reduction,
+                window_block_size,
+                window_rounds,
+                max_samples,
+            };
             let provider = JsonFileRecordProvider;
             let (records, summary) = load_records_with_summary(&provider, &signatures_json)?;
             eprintln!(
@@ -331,17 +340,8 @@ fn run(cli: Cli) -> Result<bool> {
             );
             let signatures = records_to_signatures(records)?;
             eprintln!("[scan] extracted {} signatures", signatures.len());
-            let (vulns, attack_impl) = build_attack_and_detect(
-                &attack,
-                degree,
-                &bias_type,
-                known_bits,
-                &reduction,
-                window_block_size,
-                window_rounds,
-                max_samples,
-                &signatures,
-            )?;
+            let (vulns, attack_impl) =
+                build_attack_and_detect(&attack, &attack_options, &signatures)?;
             eprintln!("[scan] running attack: {}", attack_impl.name());
 
             let output = format_output(&vulns, attack_impl.as_ref(), &signatures, cli.json)?;
@@ -368,6 +368,15 @@ fn run(cli: Cli) -> Result<bool> {
             window_rounds,
             max_samples,
         } => {
+            let attack_options = AttackOptions {
+                polynonce_degree: degree,
+                bias_type,
+                known_bits,
+                reduction,
+                window_block_size,
+                window_rounds,
+                max_samples,
+            };
             let provider = JsonRawTxRecordProvider;
             let (requests, summary) = load_rawtx_requests_with_summary(&provider, &rawtx_json)?;
             eprintln!(
@@ -378,17 +387,8 @@ fn run(cli: Cli) -> Result<bool> {
             eprintln!("[scan] extracted {} canonical records", records.len());
             let signatures = records_to_signatures(records)?;
             eprintln!("[scan] extracted {} signatures", signatures.len());
-            let (vulns, attack_impl) = build_attack_and_detect(
-                &attack,
-                degree,
-                &bias_type,
-                known_bits,
-                &reduction,
-                window_block_size,
-                window_rounds,
-                max_samples,
-                &signatures,
-            )?;
+            let (vulns, attack_impl) =
+                build_attack_and_detect(&attack, &attack_options, &signatures)?;
             eprintln!("[scan] running attack: {}", attack_impl.name());
 
             let output = format_output(&vulns, attack_impl.as_ref(), &signatures, cli.json)?;
@@ -416,6 +416,15 @@ fn run(cli: Cli) -> Result<bool> {
             window_rounds,
             max_samples,
         } => {
+            let attack_options = AttackOptions {
+                polynonce_degree: degree,
+                bias_type,
+                known_bits,
+                reduction,
+                window_block_size,
+                window_rounds,
+                max_samples,
+            };
             let provider = ExplorerRawTxProvider::new(explorer_url);
             eprintln!("[scan] collecting explorer transactions for {}", address);
             let (requests, summary) = load_rawtx_requests_with_summary(&provider, &address)?;
@@ -427,17 +436,8 @@ fn run(cli: Cli) -> Result<bool> {
             eprintln!("[scan] extracted {} canonical records", records.len());
             let signatures = records_to_signatures(records)?;
             eprintln!("[scan] extracted {} signatures", signatures.len());
-            let (vulns, attack_impl) = build_attack_and_detect(
-                &attack,
-                degree,
-                &bias_type,
-                known_bits,
-                &reduction,
-                window_block_size,
-                window_rounds,
-                max_samples,
-                &signatures,
-            )?;
+            let (vulns, attack_impl) =
+                build_attack_and_detect(&attack, &attack_options, &signatures)?;
             eprintln!("[scan] running attack: {}", attack_impl.name());
 
             let output = format_output(&vulns, attack_impl.as_ref(), &signatures, cli.json)?;
@@ -456,17 +456,25 @@ fn run(cli: Cli) -> Result<bool> {
     }
 }
 
+#[cfg_attr(not(feature = "biased-nonce"), allow(dead_code))]
+struct AttackOptions {
+    polynonce_degree: usize,
+    bias_type: String,
+    known_bits: usize,
+    reduction: String,
+    window_block_size: usize,
+    window_rounds: usize,
+    max_samples: Option<usize>,
+}
+
 fn build_attack_and_detect(
     attack: &str,
-    _polynonce_degree: usize,
-    _bias_type: &str,
-    _known_bits: usize,
-    _reduction: &str,
-    _window_block_size: usize,
-    _window_rounds: usize,
-    _max_samples: Option<usize>,
+    options: &AttackOptions,
     signatures: &[Signature],
 ) -> Result<(Vec<Vulnerability>, Box<dyn Attack>)> {
+    #[cfg(not(any(feature = "polynonce", feature = "biased-nonce")))]
+    let _ = options;
+
     let result: (Vec<Vulnerability>, Box<dyn Attack>) = match attack {
         "nonce-reuse" => {
             let attack = NonceReuseAttack;
@@ -475,33 +483,40 @@ fn build_attack_and_detect(
         }
         #[cfg(feature = "polynonce")]
         "polynonce" => {
-            let attack = PolynonceAttack::new(_polynonce_degree);
+            let attack = PolynonceAttack::new(options.polynonce_degree);
             let vulns = attack.detect(signatures);
             (vulns, Box::new(attack))
         }
         #[cfg(feature = "biased-nonce")]
         "biased-nonce" => {
-            let bias_type = match _bias_type {
+            let bias_type = match options.bias_type.as_str() {
                 "lsb" => BiasType::Lsb,
                 "msb" => BiasType::Msb,
                 "range" => BiasType::Range,
-                _ => anyhow::bail!("Unknown bias type: {}", _bias_type),
+                _ => anyhow::bail!("Unknown bias type: {}", options.bias_type),
             };
-            if bias_type != BiasType::Range && _known_bits < 4 {
+            if bias_type != BiasType::Range && options.known_bits < 4 {
                 anyhow::bail!("Known bits must be >= 4 for biased-nonce");
             }
-            if bias_type == BiasType::Range && (_known_bits == 0 || _known_bits > 256) {
+            if bias_type == BiasType::Range
+                && (options.known_bits == 0 || options.known_bits > 256)
+            {
                 anyhow::bail!("Range max bits must be between 1 and 256");
             }
-            let reduction = match _reduction {
+            let reduction = match options.reduction.as_str() {
                 "lll" => ReductionAlgorithm::Lll,
                 "windowed-lll" => ReductionAlgorithm::WindowedLll {
-                    block_size: _window_block_size,
-                    rounds: _window_rounds,
+                    block_size: options.window_block_size,
+                    rounds: options.window_rounds,
                 },
-                _ => anyhow::bail!("Unknown reduction: {}", _reduction),
+                _ => anyhow::bail!("Unknown reduction: {}", options.reduction),
             };
-            let attack = BiasedNonceAttack::new(bias_type, _known_bits, reduction, _max_samples);
+            let attack = BiasedNonceAttack::new(
+                bias_type,
+                options.known_bits,
+                reduction,
+                options.max_samples,
+            );
             let vulns = attack.detect(signatures);
             (vulns, Box::new(attack))
         }

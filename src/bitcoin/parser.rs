@@ -306,7 +306,7 @@ fn legacy_sighash(
 
 fn parse_raw_transaction(rawtx: &str) -> Result<ParsedTransaction> {
     let normalized: String = rawtx.split_whitespace().collect::<String>().to_lowercase();
-    if normalized.len() < 20 || normalized.len() % 2 != 0 {
+    if normalized.len() < 20 || !normalized.len().is_multiple_of(2) {
         bail!("invalid rawtx hex");
     }
     let data = hex::decode(normalized)?;
@@ -430,17 +430,16 @@ fn parse_raw_transaction(rawtx: &str) -> Result<ParsedTransaction> {
     })
 }
 
-fn parse_input_fields(
-    script_sig: &[u8],
-    witness_items: &[Vec<u8>],
-) -> Result<(
+type ParsedInputFields = (
     Option<String>,
     Option<String>,
     Option<String>,
     Option<u32>,
     Option<&'static str>,
     Option<String>,
-)> {
+);
+
+fn parse_input_fields(script_sig: &[u8], witness_items: &[Vec<u8>]) -> Result<ParsedInputFields> {
     let mut r_hex = None;
     let mut s_hex = None;
     let mut pub_hex = None;
@@ -535,7 +534,7 @@ fn trim_int_bytes(bytes: &[u8]) -> Vec<u8> {
 }
 
 fn is_pubkey_candidate(item: &[u8]) -> bool {
-    matches!(item.len(), 33 | 65) && matches!(item.first(), Some(0x02 | 0x03 | 0x04))
+    matches!(item.len(), 33 | 65) && matches!(item.first(), Some(0x02..=0x04))
 }
 
 fn is_witness_program_candidate(item: &[u8]) -> bool {
