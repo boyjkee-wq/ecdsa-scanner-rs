@@ -2,9 +2,6 @@
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
-use serde::Serialize;
-use std::fmt::Write;
-use std::process::ExitCode;
 #[cfg(feature = "biased-nonce")]
 use ecdsa_scanner_rs::attack::biased_nonce::{BiasType, ReductionAlgorithm};
 #[cfg(feature = "biased-nonce")]
@@ -13,7 +10,9 @@ use ecdsa_scanner_rs::attack::BiasedNonceAttack;
 use ecdsa_scanner_rs::attack::PolynonceAttack;
 use ecdsa_scanner_rs::attack::{Attack, NonceReuseAttack, Vulnerability};
 use ecdsa_scanner_rs::bitcoin::found::append_found_outputs;
-use ecdsa_scanner_rs::bitcoin::parser::{rawtx_requests_to_signature_records, records_to_signatures};
+use ecdsa_scanner_rs::bitcoin::parser::{
+    rawtx_requests_to_signature_records, records_to_signatures,
+};
 use ecdsa_scanner_rs::bitcoin::provider::{
     load_rawtx_requests_with_summary, load_records_with_summary, ExplorerRawTxProvider,
     JsonFileRecordProvider, JsonRawTxRecordProvider,
@@ -21,6 +20,9 @@ use ecdsa_scanner_rs::bitcoin::provider::{
 use ecdsa_scanner_rs::math::scalar_to_decimal_string;
 use ecdsa_scanner_rs::provider::load_signatures;
 use ecdsa_scanner_rs::signature::Signature;
+use serde::Serialize;
+use std::fmt::Write;
+use std::process::ExitCode;
 
 #[derive(Parser)]
 #[command(name = "ecdsa-scan")]
