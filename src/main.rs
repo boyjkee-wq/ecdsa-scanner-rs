@@ -498,8 +498,7 @@ fn build_attack_and_detect(
             if bias_type != BiasType::Range && options.known_bits < 4 {
                 anyhow::bail!("Known bits must be >= 4 for biased-nonce");
             }
-            if bias_type == BiasType::Range
-                && (options.known_bits == 0 || options.known_bits > 256)
+            if bias_type == BiasType::Range && (options.known_bits == 0 || options.known_bits > 256)
             {
                 anyhow::bail!("Range max bits must be between 1 and 256");
             }
